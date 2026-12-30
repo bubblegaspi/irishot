@@ -41,13 +41,13 @@ Con [irishell](https://github.com/bubblegaspi/irishell) en marcha, lo mismo se p
 
 ## Editor
 
-Flechas, cajas, texto y difuminado sobre una captura (o cualquier imagen), y después copiarla o guardarla como otra. La
+Flechas, cajas, texto, difuminado y lápiz a mano alzada sobre una captura (o cualquier imagen), y después copiarla o guardarla como otra. La
 original se queda como estaba. Con irishell en marcha se abre al pulsar el aviso «Captura guardada».
 Las carpetas son las de `~/.config/user-dirs.dirs` (`~/Pictures` y `~/Videos` si no lo hay).
 
 | tecla | qué hace |
 |---|---|
-| 1 a 4 | flecha, caja, texto o difuminar |
+| 1 a 5 | flecha, caja, texto, difuminar o lápiz |
 | rueda, + y − | grosor |
 | Ctrl+Z, Ctrl+Mayús+Z o Ctrl+Y | deshacer y rehacer |
 | Enter o Ctrl+C | copiar y cerrar |

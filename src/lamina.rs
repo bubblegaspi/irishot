@@ -12,6 +12,7 @@ pub enum Clase {
     Caja,
     Texto,
     Difuminar,
+    Lapiz,
 }
 
 /// Todo en píxeles de la imagen, para que al guardarla salga a su tamaño.
@@ -23,6 +24,8 @@ pub struct Marca {
     pub tinta: Color32,
     pub grosor: f32,
     pub texto: String,
+    /// Por dónde ha pasado el lápiz.
+    pub trazo: Vec<Pos2>,
 }
 
 impl Marca {
@@ -55,6 +58,15 @@ fn flecha(a: Pos2, b: Pos2, s: f32) -> [Pos2; 7] {
         en(hombro, s * 0.62),
         en(0.0, s * 0.22),
     ]
+}
+
+/// El ratón va a saltos de un píxel: cada punto se arrima a sus dos vecinos para quitar el temblor. Los extremos no se
+/// mueven.
+fn alisar(trazo: &[Pos2]) -> impl Iterator<Item = Pos2> + '_ {
+    trazo.iter().enumerate().map(|(i, &q)| match (i.checked_sub(1).and_then(|j| trazo.get(j)), trazo.get(i + 1)) {
+        (Some(a), Some(b)) => ((a.to_vec2() + q.to_vec2() * 2.0 + b.to_vec2()) / 4.0).to_pos2(),
+        _ => q,
+    })
 }
 
 /// Dónde cae cada píxel de la imagen: `origen + píxel * k`.
@@ -141,6 +153,18 @@ fn pintar(p: &Painter, m: &Marca, sitio: Sitio) {
     let k = sitio.k;
     match m.clase {
         Clase::Difuminar => {}
+        Clase::Lapiz => {
+            // Tramos rectos con un redondel en cada unión: así no salen picos en las curvas cerradas.
+            let radio = m.grosor * k / 2.0;
+            let mut antes: Option<Pos2> = None;
+            for q in alisar(&m.trazo).map(|q| sitio.de(q)) {
+                if let Some(a) = antes {
+                    p.line_segment([a, q], Stroke::new(radio * 2.0, m.tinta));
+                }
+                p.circle_filled(q, radio, m.tinta);
+                antes = Some(q);
+            }
+        }
         Clase::Flecha => {
             let v = flecha(m.a, m.b, m.grosor).map(|q| sitio.de(q));
             let mut relleno = Mesh::default();
@@ -203,6 +227,12 @@ mod pruebas {
         let v = flecha(pos2(10.0, 10.0), pos2(110.0, 10.0), 7.0);
         assert_eq!(v[3], pos2(110.0, 10.0));
         assert!((v[0].y - (10.0 - 1.54)).abs() < 1e-3 && v[2].x < v[1].x);
+    }
+
+    #[test]
+    fn el_trazo_se_alisa_sin_mover_los_extremos() {
+        let t = [pos2(0.0, 0.0), pos2(4.0, 4.0), pos2(8.0, 0.0)];
+        assert_eq!(alisar(&t).collect::<Vec<_>>(), [t[0], pos2(4.0, 2.0), t[2]]);
     }
 
     #[test]

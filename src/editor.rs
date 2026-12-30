@@ -1,4 +1,4 @@
-//! El editor de una captura: flechas, cajas, texto y difuminado sobre ella, y después copiarla o guardarla como otra. La
+//! El editor de una captura: flechas, cajas, texto, difuminado y lápiz sobre ella, y después copiarla o guardarla como otra. La
 //! original se queda como estaba.
 
 use crate::acciones;
@@ -15,11 +15,12 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
-const HERRAMIENTAS: [(Clase, &str, &str); 4] = [
+const HERRAMIENTAS: [(Clase, &str, &str); 5] = [
     (Clase::Flecha, "\u{f005c}", "Flecha"),
     (Clase::Caja, "\u{f0131}", "Caja"),
     (Clase::Texto, "\u{f027f}", "Texto"),
     (Clase::Difuminar, "\u{f00b5}", "Difuminar"),
+    (Clase::Lapiz, "\u{f03eb}", "Lápiz"),
 ];
 const TINTAS: [Color32; 6] = [
     Color32::from_rgb(0xff, 0x3b, 0x30),
@@ -32,8 +33,10 @@ const TINTAS: [Color32; 6] = [
 const GROSORES: [f32; 3] = [4.0, 7.0, 12.0];
 /// Lo que dura el «otra vez para descartar».
 const DUDA: f64 = 3.0;
-/// Un trazo más corto no cuenta.
+/// Una flecha, una caja o un difuminado más cortos no cuentan; con el lápiz vale hasta un punto.
 const MINIMO: f32 = 6.0;
+/// Lo que tiene que moverse el lápiz, en píxeles de la imagen, para apuntar otro punto.
+const PASO: f32 = 1.5;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Salida {
@@ -265,6 +268,7 @@ impl Editor {
             tinta: TINTAS[self.tinta],
             grosor: GROSORES[self.grosor],
             texto: String::new(),
+            trazo: if clase == Clase::Lapiz { vec![en] } else { Vec::new() },
         };
         if clase == Clase::Texto {
             marca.a.y -= marca.letra() * 0.6;
@@ -276,7 +280,7 @@ impl Editor {
 
     fn soltar(&mut self) {
         if let Some(m) = self.borrador.take()
-            && m.a.distance(m.b) >= MINIMO
+            && (m.clase == Clase::Lapiz || m.a.distance(m.b) >= MINIMO)
         {
             self.anadir(m);
         }
@@ -310,6 +314,7 @@ impl Editor {
             K::_2 | K::KP_2 => self.herramienta = 1,
             K::_3 | K::KP_3 => self.herramienta = 2,
             K::_4 | K::KP_4 => self.herramienta = 3,
+            K::_5 | K::KP_5 => self.herramienta = 4,
             K::plus | K::KP_Add => self.grosor = (self.grosor + 1).min(GROSORES.len() - 1),
             K::minus | K::KP_Subtract => self.grosor = self.grosor.saturating_sub(1),
             _ => {}
@@ -429,7 +434,7 @@ impl Editor {
             Some(f) => (f.clone(), aviso),
             None if dudando => ("Esc otra vez para descartar los cambios".into(), aviso),
             None => (
-                "1 a 4  herramienta   ·   rueda  grosor   ·   Ctrl+Z  deshacer   ·   Enter  copiar   ·   Ctrl+S  guardar   ·   Esc  salir"
+                "1 a 5  herramienta   ·   rueda  grosor   ·   Ctrl+Z  deshacer   ·   Enter  copiar   ·   Ctrl+S  guardar   ·   Esc  salir"
                     .into(),
                 t.texto.lerp_to_gamma(t.barra, 0.23),
             ),
@@ -447,6 +452,9 @@ impl Pieza for Editor {
                 let en = self.en_la_imagen(p);
                 if let Some(m) = &mut self.borrador {
                     m.b = en;
+                    if m.trazo.last().is_some_and(|u| u.distance(en) >= PASO) {
+                        m.trazo.push(en);
+                    }
                 }
             }
             Suceso::Sale => self.raton = None,
@@ -557,6 +565,16 @@ mod pruebas {
         assert!(e.marcas.is_empty() && e.deshechas.len() == 1);
         pulsar(&mut e, K::y, "", true);
         assert_eq!(e.marcas.len(), 1);
+    }
+
+    #[test]
+    fn el_lapiz_sigue_al_raton_y_vale_un_punto() {
+        let mut e = editor();
+        pulsar(&mut e, K::_5, "5", false);
+        marca(&mut e, pos2(10.0, 10.0), pos2(40.0, 30.0));
+        marca(&mut e, pos2(50.0, 50.0), pos2(50.0, 50.0));
+        assert_eq!(e.marcas[0].trazo, [pos2(10.0, 10.0), pos2(40.0, 30.0)]);
+        assert_eq!(e.marcas[1].trazo, [pos2(50.0, 50.0)]);
     }
 
     #[test]
