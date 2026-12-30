@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=irishot
+GenericName=Captura de pantalla
+Comment=Captura, vídeo, texto, QR, Lens y color de la pantalla
+Exec=irishot
+Icon=irishot
+Terminal=false
+Categories=Utility;Graphics;
+Keywords=captura;screenshot;grabar;ocr;qr;color;
+StartupNotify=false
