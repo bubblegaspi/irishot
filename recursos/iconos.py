@@ -77,12 +77,12 @@ ICONOS = {
         ),
         CALADO,
     ),
+    # El de Google Lens: el marco abierto abajo a la derecha, la lente y el punto.
     "lens": trazo(
-        circulo(10.5, 10.5, 8)
-        + "M10.5 5.8c.6 3 1.7 4.1 4.7 4.7-3 .6-4.1 1.7-4.7 4.7-.6-3-1.7-4.1-4.7-4.7 3-.6 4.1-1.7 4.7-4.7Z",
-        CALADO,
+        "M19.9 11.9V8.6a4.5 4.5 0 0 0-4.5-4.5H8.6a4.5 4.5 0 0 0-4.5 4.5v6.8a4.5 4.5 0 0 0 4.5 4.5h3.3",
+        'stroke-width="2.6"',
     )
-    + trazo("M16.5 16.5L20.3 20.3", 'stroke-width="3.2"'),
+    + trazo(circulo(12, 12, 3.8) + circulo(17.6, 17.6, 2.1), RELLENO),
     "color": trazo("M13 5l2 2 2.3-2.3a2 2 0 0 1 2.9 2.9L18 10l1 1-2 2-6-6 2-2Z", 'fill="currentColor"')
     + trazo("M12 10l2 2-6.5 6.5-2.5.5.5-2.5Z", 'fill="currentColor" stroke-width="2.6"'),
     "flecha": trazo("M6.5 17.5L15 9", 'stroke-width="3"')
