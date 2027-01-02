@@ -66,13 +66,16 @@ pub fn sin_heredar(orden: &mut Command) -> &mut Command {
     orden
 }
 
+/// Le dice a EGL qué controlador cargar. Hay que llamarla antes de crear ningún hilo y antes de [`Gl::nuevo`].
+pub fn elegir_controlador() {
+    if todo_nvidia() {
+        // SAFETY: todavía no hay más hilos que lean las variables.
+        unsafe { std::env::set_var(CONTROLADORES, SOLO_NVIDIA) };
+    }
+}
+
 impl Gl {
-    /// Hay que llamarla antes de crear ningún hilo.
     pub fn nuevo(conexion: &Connection) -> Result<Self, String> {
-        if todo_nvidia() {
-            // SAFETY: todavía no hay más hilos que lean las variables.
-            unsafe { std::env::set_var(CONTROLADORES, SOLO_NVIDIA) };
-        }
         let egl = egl::Instance::new(egl::Static);
         let puntero = conexion.backend().display_ptr() as *mut c_void;
         let error = |que: &str, e: egl::Error| format!("{que}: {e}");

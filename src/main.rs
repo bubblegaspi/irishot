@@ -58,10 +58,10 @@ fn main() -> ExitCode {
 }
 
 fn capturar(turno: orden::Turno, pedido: Option<Modo>, en_seco: bool) -> Result<(), String> {
-    let grabando = acciones::grabando();
     let (monitor, menu) = ventana::correr(turno, "irishot", || {
         // La foto se hace mientras se prepara lo demás, y siempre antes de poner nada encima.
         std::thread::spawn(move || {
+            let grabando = acciones::grabando();
             let m = pantalla::enfocado()?;
             let i = pantalla::congelar(&m.nombre)?;
             Ok((m, captura::Captura::nueva(i, pedido, grabando)))

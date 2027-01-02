@@ -169,8 +169,10 @@ pub fn correr<P: Pieza + 'static>(
 ) -> Result<(Monitor, P), String> {
     let texto = |e: &dyn std::fmt::Display| e.to_string();
     let conexion = Connection::connect_to_env().map_err(|_| "no hay una sesión de Wayland")?;
-    let gl = Gl::nuevo(&conexion)?;
+    crate::gl::elegir_controlador();
+    // La foto antes que OpenGL, que tarda más que ella: así las dos cosas van a la vez.
     let preparando = arrancar();
+    let gl = Gl::nuevo(&conexion)?;
 
     let (globales, mut cola) = registry_queue_init(&conexion).map_err(|e| texto(&e))?;
     let qh: QueueHandle<App<P>> = cola.handle();
