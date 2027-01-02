@@ -3,11 +3,11 @@
 
 use crate::acciones;
 use crate::lamina::{self, Borrones, Clase, Marca, Sitio};
+use crate::pintar;
 use crate::tema::Tema;
-use crate::ventana::{Cuadro, Pieza, Suceso, Tecla};
+use crate::ventana::{Cuadro, Paso, Pieza, Suceso, Tecla};
 use egui::{
-    Align2, Color32, ColorImage, FontFamily, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, TextureHandle,
-    TextureOptions, pos2, vec2,
+    Align2, Color32, ColorImage, Painter, Pos2, Rect, Stroke, StrokeKind, TextureHandle, TextureOptions, pos2, vec2,
 };
 use smithay_client_toolkit::reexports::protocols::wp::cursor_shape::v1::client::wp_cursor_shape_device_v1::Shape;
 use smithay_client_toolkit::seat::keyboard::Keysym as K;
@@ -16,11 +16,11 @@ use std::process::Command;
 use std::sync::Arc;
 
 const HERRAMIENTAS: [(Clase, &str, &str); 5] = [
-    (Clase::Flecha, "\u{f005c}", "Flecha"),
-    (Clase::Caja, "\u{f0131}", "Caja"),
-    (Clase::Texto, "\u{f027f}", "Texto"),
-    (Clase::Difuminar, "\u{f00b5}", "Difuminar"),
-    (Clase::Lapiz, "\u{f03eb}", "Lápiz"),
+    (Clase::Flecha, "\u{e006}", "Flecha"),
+    (Clase::Caja, "\u{e007}", "Caja"),
+    (Clase::Texto, "\u{e008}", "Texto"),
+    (Clase::Difuminar, "\u{e009}", "Difuminar"),
+    (Clase::Lapiz, "\u{e00a}", "Lápiz"),
 ];
 const TINTAS: [Color32; 6] = [
     Color32::from_rgb(0xff, 0x3b, 0x30),
@@ -55,8 +55,34 @@ enum Boton {
     Copiar,
 }
 
-/// Algo de la barra de herramientas: lo que mide, y el botón con su icono y su rótulo. `None`: la raya que separa.
-type Cosa = (f32, Option<(Boton, &'static str, &'static str)>);
+impl Boton {
+    /// Lo que mide de ancho en la barra; el alto es el mismo para todos.
+    fn ancho(self) -> f32 {
+        match self {
+            Self::Tinta(_) => 28.0,
+            Self::Grosor(_) => 30.0,
+            _ => 40.0,
+        }
+    }
+
+    /// El icono y el nombre de los que los tienen, y cuál es su globo.
+    fn icono(self) -> Option<(usize, &'static str, &'static str)> {
+        let n = HERRAMIENTAS.len();
+        match self {
+            Self::Herramienta(i) => Some((i, HERRAMIENTAS[i].1, HERRAMIENTAS[i].2)),
+            Self::Deshacer => Some((n, "\u{e00b}", "Deshacer")),
+            Self::Rehacer => Some((n + 1, "\u{e00c}", "Rehacer")),
+            Self::Guardar => Some((n + 2, "\u{e00d}", "Guardar")),
+            Self::Copiar => Some((n + 3, "\u{e00e}", "Copiar")),
+            Self::Tinta(_) | Self::Grosor(_) => None,
+        }
+    }
+}
+
+/// Los botones con icono: las herramientas y cuatro más.
+const GLOBOS: usize = HERRAMIENTAS.len() + 4;
+/// Lo que tarda en verse el nombre de un botón, y en irse.
+const GLOBO: f32 = 0.18;
 
 /// El texto que se está escribiendo, y por dónde va el cursor (en letras).
 struct Escrito {
@@ -124,6 +150,8 @@ pub struct Editor {
     sitio: Sitio,
     marco: Rect,
     botones: Vec<(Rect, Boton)>,
+    /// Cuánto se ve el nombre de cada botón.
+    globos: [Paso; GLOBOS],
     ahora: f64,
 }
 
@@ -159,6 +187,7 @@ impl Editor {
             sitio: Sitio { origen: Pos2::ZERO, k: 1.0 },
             marco: Rect::NOTHING,
             botones: Vec::new(),
+            globos: [Paso::fijo(0.0); GLOBOS],
             ahora: 0.0,
         }
     }
@@ -338,45 +367,33 @@ impl Editor {
         p.line_segment([pos2(x, en.y), pos2(x, en.y + todo.y)], Stroke::new(1.5, e.marca.tinta));
     }
 
-    /// Las herramientas, abajo, y la pista.
-    fn barra(&mut self, p: &Painter, todo: Rect) {
+    /// Las herramientas, abajo, y la pista. `true`: algún nombre se está fundiendo.
+    fn barra(&mut self, p: &Painter, todo: Rect) -> bool {
         let t = self.tema;
-        let medir = |s: &str, f: FontId| p.layout_no_wrap(s.into(), f, Color32::WHITE).size().x;
-        let (iconos, texto) = (FontFamily::Name("iconos".into()), FontFamily::Name("normal".into()));
-        let con_texto = |glifo: &str, rotulo: &str| -> f32 {
-            medir(glifo, FontId::new(15.0, iconos.clone()))
-                + 6.0
-                + medir(rotulo, FontId::new(12.0, texto.clone()))
-                + 24.0
-        };
-        let mut cosas: Vec<Cosa> = Vec::new();
-        for (i, (_, glifo, rotulo)) in HERRAMIENTAS.iter().enumerate() {
-            cosas.push((con_texto(glifo, rotulo), Some((Boton::Herramienta(i), glifo, rotulo))));
-        }
-        cosas.push((1.0, None));
-        cosas.extend((0..TINTAS.len()).map(|i| (26.0, Some((Boton::Tinta(i), "", "")))));
-        cosas.push((1.0, None));
-        cosas.extend((0..GROSORES.len()).map(|i| (32.0, Some((Boton::Grosor(i), "", "")))));
-        cosas.push((1.0, None));
-        cosas.push((32.0, Some((Boton::Deshacer, "\u{f054c}", ""))));
-        cosas.push((32.0, Some((Boton::Rehacer, "\u{f044e}", ""))));
-        cosas.push((1.0, None));
-        cosas.push((con_texto("\u{f0193}", "Guardar"), Some((Boton::Guardar, "\u{f0193}", "Guardar"))));
-        cosas.push((con_texto("\u{f018f}", "Copiar"), Some((Boton::Copiar, "\u{f018f}", "Copiar"))));
+        // `None`: la raya que separa.
+        let mut cosas: Vec<Option<Boton>> = (0..HERRAMIENTAS.len()).map(|i| Some(Boton::Herramienta(i))).collect();
+        cosas.push(None);
+        cosas.extend((0..TINTAS.len()).map(|i| Some(Boton::Tinta(i))));
+        cosas.push(None);
+        cosas.extend((0..GROSORES.len()).map(|i| Some(Boton::Grosor(i))));
+        cosas.push(None);
+        cosas.extend([Some(Boton::Deshacer), Some(Boton::Rehacer), None]);
+        cosas.extend([Some(Boton::Guardar), Some(Boton::Copiar)]);
 
-        let ancho: f32 = cosas.iter().map(|c| c.0).sum::<f32>() + 6.0 * (cosas.len() - 1) as f32 + 20.0;
-        let arriba = todo.max.y - 44.0 - 18.0 - 10.0 - 52.0;
-        let caja = Rect::from_min_size(pos2((todo.center().x - ancho / 2.0).round(), arriba), vec2(ancho, 52.0));
-        p.rect_filled(caja, 26.0, t.panel.gamma_multiply(if t.claro { 0.86 } else { 0.65 }));
-        p.rect_stroke(caja, 26.0, Stroke::new(1.0, t.texto.gamma_multiply(0.16)), StrokeKind::Inside);
+        let mide = |c: &Option<Boton>| c.map_or(1.0, Boton::ancho);
+        let ancho: f32 = cosas.iter().map(mide).sum::<f32>() + 4.0 * (cosas.len() - 1) as f32 + 16.0;
+        let arriba = todo.max.y - 72.0 - 56.0;
+        let caja = Rect::from_min_size(pos2((todo.center().x - ancho / 2.0).round(), arriba), vec2(ancho, 56.0));
+        pintar::vidrio(p, caja, 28.0, &t);
 
         self.botones.clear();
-        let mut x = caja.min.x + 10.0;
+        let mut x = caja.min.x + 8.0;
         let medio = caja.center().y;
-        for (ancho, cosa) in cosas {
-            let r = Rect::from_min_size(pos2(x, medio - 16.0), vec2(ancho, 32.0));
-            x += ancho + 6.0;
-            let Some((boton, glifo, rotulo)) = cosa else {
+        for cosa in cosas {
+            let ancho = mide(&cosa);
+            let r = Rect::from_min_size(pos2(x, medio - 20.0), vec2(ancho, 40.0));
+            x += ancho + 4.0;
+            let Some(boton) = cosa else {
                 p.rect_filled(Rect::from_center_size(r.center(), vec2(1.0, 24.0)), 0.0, t.linea());
                 continue;
             };
@@ -395,38 +412,29 @@ impl Editor {
             };
             let fondo = if puesto { Some(t.acento) } else { (encima && !apagado).then(|| t.texto.gamma_multiply(0.2)) };
             let color = if puesto { t.en_acento } else { t.texto };
-            match boton {
-                Boton::Tinta(i) => {
-                    let borroso = HERRAMIENTAS[self.herramienta].0 == Clase::Difuminar;
-                    let tono = |c: Color32| if borroso { c.gamma_multiply(0.35) } else { c };
-                    if i == self.tinta {
-                        p.circle_stroke(r.center(), 11.0, Stroke::new(2.0, tono(t.texto)));
-                    }
-                    p.circle(r.center(), 8.0, tono(TINTAS[i]), Stroke::new(1.0, tono(t.linea())));
+            if let Boton::Tinta(i) = boton {
+                let borroso = HERRAMIENTAS[self.herramienta].0 == Clase::Difuminar;
+                let tono = |c: Color32| if borroso { c.gamma_multiply(0.35) } else { c };
+                p.circle_filled(r.center(), 9.0, tono(TINTAS[i]));
+                if i == self.tinta {
+                    p.circle_stroke(r.center(), 10.0, Stroke::new(2.0, tono(t.panel)));
+                    p.circle_stroke(r.center(), 12.0, Stroke::new(2.0, tono(t.texto)));
+                } else {
+                    p.circle_stroke(r.center(), 9.5, Stroke::new(1.0, tono(t.linea())));
                 }
-                Boton::Grosor(i) => {
-                    if let Some(f) = fondo {
-                        p.rect_filled(r, 16.0, f);
-                    }
-                    p.circle_filled(r.center(), (4.0 + GROSORES[i]) / 2.0, color);
-                }
-                _ => {
-                    if let Some(f) = fondo {
-                        p.rect_filled(r, 16.0, f);
-                    }
-                    let color = if apagado { color.gamma_multiply(0.35) } else { color };
-                    let icono = FontId::new(15.0, iconos.clone());
-                    if rotulo.is_empty() {
-                        p.text(r.center(), Align2::CENTER_CENTER, glifo, icono, color);
-                    } else {
-                        let en = pos2(r.min.x + 12.0, r.center().y);
-                        let i = p.text(en, Align2::LEFT_CENTER, glifo, icono, color);
-                        let letra = FontId::new(12.0, texto.clone());
-                        p.text(pos2(i.max.x + 6.0, en.y), Align2::LEFT_CENTER, rotulo, letra, color);
-                    }
-                }
+                continue;
+            }
+            if let Some(f) = fondo {
+                p.rect_filled(r, 20.0, f);
+            }
+            if let Boton::Grosor(i) = boton {
+                p.circle_filled(r.center(), (4.0 + GROSORES[i]) / 2.0, color);
+            } else if let Some((_, glifo, _)) = boton.icono() {
+                let color = if apagado { color.gamma_multiply(0.35) } else { color };
+                p.text(r.center(), Align2::CENTER_CENTER, glifo, pintar::fuente("iconos", 20.0), color);
             }
         }
+        let movido = self.globos(p);
 
         let dudando = self.duda.is_some_and(|d| self.ahora - d < DUDA);
         let aviso = if t.claro { Color32::from_rgb(0x8f, 0x5a, 0x00) } else { t.error.lerp_to_gamma(t.texto, 0.45) };
@@ -440,7 +448,34 @@ impl Editor {
             ),
         };
         let en = pos2(todo.center().x, caja.max.y + 19.0);
-        p.text(en, Align2::CENTER_CENTER, pista, FontId::new(11.0, texto), color);
+        p.text(en, Align2::CENTER_CENTER, pista, pintar::fuente("normal", 11.0), color);
+        movido
+    }
+
+    /// El nombre del botón que está bajo el ratón, encima de él; aparece y se va fundiéndose, sin moverse.
+    fn globos(&mut self, p: &Painter) -> bool {
+        let t = self.tema;
+        let mut movido = false;
+        for (r, boton) in &self.botones {
+            let Some((i, _, nombre)) = boton.icono() else { continue };
+            let encima = self.raton.is_some_and(|q| r.contains(q));
+            let paso = &mut self.globos[i];
+            paso.ir(if encima { 1.0 } else { 0.0 }, self.ahora, GLOBO);
+            movido |= paso.sigue(self.ahora);
+            let se_ve = paso.en(self.ahora);
+            if se_ve <= 0.0 {
+                continue;
+            }
+            let mut p = p.clone();
+            p.multiply_opacity(se_ve);
+            let g = p.layout_no_wrap(nombre.into(), pintar::fuente("fuerte", 12.0), t.texto);
+            let tam = g.size() + vec2(20.0, 10.0);
+            let caja = Rect::from_min_size(pos2(r.center().x - tam.x / 2.0, r.min.y - 14.0 - tam.y), tam);
+            p.rect_filled(caja, 9.0, t.panel);
+            p.rect_stroke(caja, 9.0, Stroke::new(1.0, t.linea()), StrokeKind::Inside);
+            p.galley(caja.min + vec2(10.0, 5.0), g, t.texto);
+        }
+        movido
     }
 }
 
@@ -501,9 +536,9 @@ impl Pieza for Editor {
         self.borrones.limpiar();
         p.rect_stroke(self.marco, 0.0, Stroke::new(1.0, t.texto.gamma_multiply(0.16)), StrokeKind::Outside);
         self.escribiendo(&p);
-        self.barra(&p, todo);
+        let fundiendo = self.barra(&p, todo);
         // Mientras se duda, hay que volver a pintar para quitar la pregunta a su hora.
-        self.duda.is_some_and(|d| c.ahora - d < DUDA)
+        fundiendo || self.duda.is_some_and(|d| c.ahora - d < DUDA)
     }
 
     fn cursor(&self) -> Shape {

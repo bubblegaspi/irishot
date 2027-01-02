@@ -46,12 +46,12 @@ impl Modo {
 
     pub fn icono(self) -> &'static str {
         match self {
-            Self::Captura => "\u{f0100}",
-            Self::Video => "\u{f0567}",
-            Self::Texto => "\u{f113d}",
-            Self::Qr => "\u{f0432}",
-            Self::Lens => "\u{f09f6}",
-            Self::Color => "\u{f020a}",
+            Self::Captura => "\u{e000}",
+            Self::Video => "\u{e001}",
+            Self::Texto => "\u{e002}",
+            Self::Qr => "\u{e003}",
+            Self::Lens => "\u{e004}",
+            Self::Color => "\u{e005}",
         }
     }
 

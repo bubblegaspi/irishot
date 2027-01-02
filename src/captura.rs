@@ -34,7 +34,7 @@ pub struct Captura {
     /// Dónde se apretó para marcar.
     desde: Option<Pos2>,
     sitios: Sitios,
-    resalte: Option<(Paso, Paso)>,
+    resalte: Option<Paso>,
     abajo: Paso,
     pub elegido: Option<Elegido>,
     cerrar: bool,
@@ -168,10 +168,9 @@ impl Pieza for Captura {
         let foto =
             self.foto.get_or_insert_with(|| ctx.load_texture("pantalla", imagen.clone(), TextureOptions::NEAREST));
         let p = ctx.layer_painter(egui::LayerId::background());
-        let (x, a) = pintar::huecos(&p)[self.modo.indice()];
-        let (rx, ra) = self.resalte.get_or_insert((Paso::fijo(x), Paso::fijo(a)));
-        rx.ir(x, ahora, RESALTE);
-        ra.ir(a, ahora, RESALTE);
+        let (x, _) = pintar::hueco(todo.width(), self.modo.indice());
+        let resalte = self.resalte.get_or_insert(Paso::fijo(x));
+        resalte.ir(x, ahora, RESALTE);
         let escena = Escena {
             tema: self.tema,
             modo: self.modo,
@@ -182,10 +181,10 @@ impl Pieza for Captura {
             marcado,
             raton,
             color,
-            resalte: Some((rx.en(ahora), ra.en(ahora))),
+            resalte: Some(resalte.en(ahora)),
             abajo: self.abajo.en(ahora),
         };
-        let movido = rx.sigue(ahora) || ra.sigue(ahora);
+        let movido = resalte.sigue(ahora);
         self.sitios = pintar::pintar(&p, todo, &escena);
         movido || self.abajo.sigue(ahora)
     }

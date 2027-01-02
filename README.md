@@ -12,7 +12,8 @@ Capturas para Hyprland: imagen, vídeo, texto, QR, Lens y color, en Rust + egui.
 
 ![El editor de irishot sobre una imagen de ejemplo](recursos/captura.png)
 
-Al abrirlo congela el monitor donde estás. Se elige abajo qué hacer y se arrastra sobre lo que interesa.
+Al abrirlo congela el monitor donde estás. Se elige abajo qué hacer y se arrastra sobre lo que interesa; encima del
+recuadro va cuánto mide.
 
 | modo | qué hace |
 |---|---|
@@ -42,7 +43,7 @@ Con [irishell](https://github.com/bubblegaspi/irishell) en marcha, lo mismo se p
 ## Editor
 
 Flechas, cajas, texto, difuminado y lápiz a mano alzada sobre una captura (o cualquier imagen), y después copiarla o guardarla como otra. La
-original se queda como estaba. Con irishell en marcha se abre al pulsar el aviso «Captura guardada».
+original se queda como estaba. El nombre de cada botón de la barra sale al dejar el ratón encima. Con irishell en marcha se abre al pulsar el aviso «Captura guardada».
 Las carpetas son las de `~/.config/user-dirs.dirs` (`~/Pictures` y `~/Videos` si no lo hay).
 
 | tecla | qué hace |
@@ -105,4 +106,5 @@ Traducir lo que lee, grabar con sonido ni capturar varios monitores a la vez.
 
 ## Licencia
 
-MIT. Las letras de `assets/` tienen la suya, la SIL Open Font License (`assets/LICENCIA.txt`).
+MIT, iconos incluidos: se dibujan en `recursos/iconos.py`, que genera `assets/Iconos.ttf` (hacen falta Inkscape y
+fontTools, solo para cambiarlos). La letra Inter tiene la suya, la SIL Open Font License (`assets/LICENCIA.txt`).
