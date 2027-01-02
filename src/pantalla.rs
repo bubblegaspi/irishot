@@ -83,10 +83,15 @@ pub fn trozo(marcado: egui::Rect, escala: f32, imagen: [usize; 2]) -> Trozo {
 /// Los bytes RGB de ese trozo.
 pub fn recortar(imagen: &ColorImage, t: Trozo) -> image::RgbImage {
     let ancho = imagen.resolution()[0];
-    image::RgbImage::from_fn(t.ancho as u32, t.alto as u32, |x, y| {
-        let p = imagen.pixels()[(t.y + y as usize) * ancho + t.x + x as usize];
-        image::Rgb([p.r(), p.g(), p.b()])
-    })
+    let mut r = image::RgbImage::new(t.ancho as u32, t.alto as u32);
+    // Por filas enteras: píxel a píxel cuesta varias veces más.
+    let filas = imagen.pixels().chunks_exact(ancho).skip(t.y);
+    for (destino, fila) in r.chunks_exact_mut(t.ancho * 3).zip(filas) {
+        for (d, p) in destino.chunks_exact_mut(3).zip(&fila[t.x..t.x + t.ancho]) {
+            d.copy_from_slice(&p.to_array()[..3]);
+        }
+    }
+    r
 }
 
 #[cfg(test)]
@@ -115,5 +120,14 @@ mod pruebas {
     fn elige_el_monitor_enfocado() {
         let j = br#"[{"name":"DP-1","x":1920,"y":0,"focused":false},{"name":"DP-3","x":0,"y":0,"focused":true}]"#;
         assert_eq!(de_hyprctl(j), Some(Monitor { nombre: "DP-3".into(), x: 0, y: 0 }));
+    }
+
+    #[test]
+    fn recorta_un_trozo_de_dentro() {
+        let pixeles = (0..4 * 3).map(|n| Color32::from_rgb(n, 100 + n, 200 + n)).collect();
+        let r = recortar(&ColorImage::new([4, 3], pixeles), Trozo { x: 1, y: 1, ancho: 2, alto: 2 });
+        assert_eq!(r.dimensions(), (2, 2));
+        let bytes: Vec<u8> = [5, 6, 9, 10].into_iter().flat_map(|n| [n, 100 + n, 200 + n]).collect();
+        assert_eq!(r.into_raw(), bytes);
     }
 }
