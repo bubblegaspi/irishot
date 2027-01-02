@@ -98,6 +98,13 @@ fn png(i: &RgbImage) -> Result<Vec<u8>, String> {
     Ok(b.into_inner())
 }
 
+/// PPM binario, para zbarimg: lo lee como el PNG y no hay que comprimir ni descomprimir.
+fn ppm(i: &RgbImage) -> Vec<u8> {
+    let mut b = format!("P6\n{} {}\n255\n", i.width(), i.height()).into_bytes();
+    b.extend_from_slice(i.as_raw());
+    b
+}
+
 /// Lanza `orden` dándole `datos` y devuelve lo que escribe. `None` si no está instalada.
 fn pasar(orden: &mut Command, datos: &[u8]) -> Result<std::process::Output, String> {
     let nombre = orden.get_program().to_string_lossy().into_owned();
@@ -253,7 +260,7 @@ fn leer_texto(i: &RgbImage) -> Result<(), String> {
 fn leer_qr(i: &RgbImage, en_seco: bool) -> Result<(), String> {
     let mut o = Command::new("zbarimg");
     o.args(["--quiet", "--raw", "-Sdisable", "-Sqrcode.enable", "-"]).stdout(Stdio::piped()).stderr(Stdio::null());
-    let r = pasar(&mut o, &png(i)?)?;
+    let r = pasar(&mut o, &ppm(i))?;
     let salida = String::from_utf8_lossy(&r.stdout);
     let dato = salida.lines().next().unwrap_or_default().trim();
     if dato.is_empty() {
@@ -422,6 +429,12 @@ mod pruebas {
     fn el_aviso_no_es_largo() {
         assert_eq!(corto("a  b\nc"), "a b c");
         assert_eq!(corto(&"ñ".repeat(70)).chars().count(), 61);
+    }
+
+    #[test]
+    fn el_ppm_lleva_la_cabecera_y_los_bytes_tal_cual() {
+        let i = RgbImage::from_raw(2, 1, vec![1, 2, 3, 10, 11, 12]).unwrap();
+        assert_eq!(ppm(&i), b"P6\n2 1\n255\n\x01\x02\x03\x0a\x0b\x0c");
     }
 
     #[test]
