@@ -445,6 +445,10 @@ impl Editor {
 }
 
 impl Pieza for Editor {
+    fn lado(&self) -> usize {
+        self.imagen.width().max(self.imagen.height())
+    }
+
     fn suceso(&mut self, s: Suceso) {
         match s {
             Suceso::Mueve(p) => {

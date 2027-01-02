@@ -37,6 +37,9 @@ use wayland_protocols::wp::viewporter::client::{wp_viewport, wp_viewporter};
 /// Lo que tarda en aparecer, y en irse (el cierre es la entrada al revés y algo más rápido).
 const ENTRA: f32 = 0.2;
 const SALE: f32 = 0.15;
+/// La hoja de las letras mide de ancho lo que la textura más grande, y crece a filas enteras: con los 32768 de NVIDIA,
+/// de 8 en 8 MB.
+const LADO_DE_TEXTURA: usize = 4096;
 
 /// Lo que le llega a una pieza.
 pub enum Suceso {
@@ -83,6 +86,8 @@ pub trait Pieza {
         None
     }
     fn pintar_aparte(&mut self, _ctx: &egui::Context) {}
+    /// El lado mayor de la imagen que carga, que tiene que caber en una textura.
+    fn lado(&self) -> usize;
     /// Los píxeles RGBA de lo pintado aparte, o por qué no ha salido.
     fn pintado(&mut self, _r: Result<Vec<u8>, String>) {}
 }
@@ -360,7 +365,7 @@ impl<P: Pieza + 'static> App<P> {
         RawInput {
             screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(medida[0], medida[1]))),
             time: Some(self.ahora()),
-            max_texture_side: Some(self.gl.lado_mayor()),
+            max_texture_side: Some(self.pieza.lado().max(LADO_DE_TEXTURA).min(self.gl.lado_mayor())),
             focused: true,
             viewports: std::iter::once((
                 egui::ViewportId::ROOT,

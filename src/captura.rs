@@ -114,6 +114,10 @@ impl Captura {
 }
 
 impl Pieza for Captura {
+    fn lado(&self) -> usize {
+        self.imagen.width().max(self.imagen.height())
+    }
+
     fn suceso(&mut self, s: Suceso) {
         match s {
             Suceso::Mueve(p) => self.raton = Some(p),
